@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import unicodedata
 import uuid
 from copy import deepcopy
 from typing import Any, Callable, Dict, List, Optional, Set
@@ -185,13 +186,13 @@ class ScriptFile(_ScriptFileTrackOps, _ScriptFileSegmentOps, _ScriptFileTemplate
 
     @staticmethod
     def _unique_material_name(name: str, used_names: Set[str]) -> str:
-        """避开`used_names`中已占用的文件名, 必要时追加序号"""
-        if os.path.normcase(name) not in used_names:
+        """避开 NFC 规范化、大小写折叠后已占用的文件名，必要时追加序号。"""
+        if unicodedata.normalize("NFC", name).casefold() not in used_names:
             return name
 
         stem, suffix = os.path.splitext(name)
         index = 1
-        while os.path.normcase(f"{stem}_{index}{suffix}") in used_names:
+        while unicodedata.normalize("NFC", f"{stem}_{index}{suffix}").casefold() in used_names:
             index += 1
         return f"{stem}_{index}{suffix}"
 
@@ -220,7 +221,7 @@ class ScriptFile(_ScriptFileTrackOps, _ScriptFileSegmentOps, _ScriptFileTemplate
         target_dir = os.path.abspath(target_dir)
         os.makedirs(target_dir, exist_ok=True)
         copied: Dict[str, str] = {}
-        used_names: Set[str] = {os.path.normcase(name) for name in os.listdir(target_dir)}
+        used_names: Set[str] = {unicodedata.normalize("NFC", name).casefold() for name in os.listdir(target_dir)}
         source_root = os.path.normcase(os.path.abspath(only_from)) if only_from is not None else None
 
         def copy_material(raw_path: str) -> str:
@@ -240,7 +241,7 @@ class ScriptFile(_ScriptFileTrackOps, _ScriptFileSegmentOps, _ScriptFileTemplate
                 target = source
             else:
                 name = self._unique_material_name(os.path.basename(source), used_names)
-                used_names.add(os.path.normcase(name))
+                used_names.add(unicodedata.normalize("NFC", name).casefold())
                 target = os.path.join(target_dir, name)
                 shutil.copy2(source, target)
             copied[source_key] = target
