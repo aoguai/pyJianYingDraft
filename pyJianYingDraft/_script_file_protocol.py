@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Sequence, Tuple, Union
 
 from .audio_segment import AudioSegment
-from .local_materials import AudioMaterial, VideoMaterial
+from .local_materials import AudioMaterial, CombinationMaterial, VideoMaterial
 from .template_mode import EditableTrack, ImportedTrack
 from .text_segment import TextSegment
 from .track import BaseTrack, Track, TrackRef, TrackSpec
@@ -88,7 +88,7 @@ class ScriptFileProtocol(Protocol):
         at_index: Optional[int] = None,
     ) -> Tuple[TrackRef, ...]: ...
 
-    def add_material(self, material: Union[VideoMaterial, AudioMaterial]) -> "ScriptFile": ...
+    def add_material(self, material: Union[VideoMaterial, AudioMaterial, CombinationMaterial]) -> "ScriptFile": ...
 
     def add_segment(self, segment: AddableSegment, track: Optional[Union[str, TrackRef]] = None) -> "ScriptFile": ...
 

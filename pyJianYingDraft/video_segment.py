@@ -11,7 +11,7 @@ from typing import Dict, List, Tuple, Any
 
 from .time_util import tim, Timerange
 from .segment import VisualSegment, ClipSettings, AudioFade
-from .local_materials import VideoMaterial, VideoMaterialMatting
+from .local_materials import CombinationMaterial, VideoMaterial, VideoMaterialMatting
 from .animation import SegmentAnimations, VideoAnimation
 
 from .metadata import EffectMeta, EffectParamInstance
@@ -532,7 +532,7 @@ class MixMode:
 class VideoSegment(VisualSegment):
     """安放在轨道上的一个视频/图片片段"""
 
-    material_instance: VideoMaterial
+    material_instance: Union[VideoMaterial, CombinationMaterial]
     """素材实例"""
     material_size: Tuple[int, int]
     """素材尺寸"""
@@ -581,13 +581,13 @@ class VideoSegment(VisualSegment):
     在放入轨道时自动添加到素材列表中
     """
 
-    def __init__(self, material: Union[VideoMaterial, str], target_timerange: Optional[Timerange] = None, *,
+    def __init__(self, material: Union[VideoMaterial, CombinationMaterial, str], target_timerange: Optional[Timerange] = None, *,
                  source_timerange: Optional[Timerange] = None, speed: Optional[float] = None, volume: float = 1.0,
                  change_pitch: bool = False, clip_settings: Optional[ClipSettings] = None):
         """利用给定的视频/图片素材构建一个轨道片段, 并指定其时间信息及图像调节设置
 
         Args:
-            material (`VideoMaterial` or `str`): 素材实例或素材路径, 若为路径则自动构造素材实例(此时不能指定`cropSettings`参数)
+            material (`VideoMaterial`, `CombinationMaterial` or `str`): 素材实例或素材路径, 若为路径则自动构造素材实例(此时不能指定`cropSettings`参数)
             target_timerange (`Timerange`): 片段在轨道上的目标时间范围, 默认使用素材完整时长
             source_timerange (`Timerange`, optional): 截取的素材片段的时间范围, 默认从开头根据`speed`截取与`target_timerange`等长的一部分
             speed (`float`, optional): 播放速度, 默认为1.0. 此项与`source_timerange`同时指定时, 将覆盖`target_timerange`中的时长
@@ -635,6 +635,9 @@ class VideoSegment(VisualSegment):
         self.background_filling = None
         self.chroma = None
         self.fade = None
+
+        if isinstance(self.material_instance, CombinationMaterial):
+            self.extra_material_refs = self.material_instance.build_segment_extra_material_refs(self.speed.global_id)
 
     def add_animation(self, animation_type: Union[IntroType, OutroType, GroupAnimationType],
                       duration: Optional[Union[int, str]] = None) -> "VideoSegment":
@@ -733,6 +736,8 @@ class VideoSegment(VisualSegment):
         """
         if not isinstance(effect_type, BeautyType):
             raise TypeError("effect_type 必须是 BeautyType")
+        if isinstance(self.material_instance, CombinationMaterial):
+            raise TypeError("请在复合片段内部的视频素材上设置美颜")
 
         effect_inst = FigureEffect(effect_type, value, cold_warm=cold_warm)
         self.beauty_effects.append(effect_inst)
@@ -752,6 +757,8 @@ class VideoSegment(VisualSegment):
         """
         if not isinstance(skin_tone_type, SkinToneType):
             raise TypeError("skin_tone_type 必须是 SkinToneType")
+        if isinstance(self.material_instance, CombinationMaterial):
+            raise TypeError("请在复合片段内部的视频素材上设置肤色")
 
         for effect in list(self.beauty_effects):
             if isinstance(effect.effect_type, SkinToneType):
@@ -790,6 +797,18 @@ class VideoSegment(VisualSegment):
         self.material_instance = deepcopy(self.material_instance)
         self.material_instance.material_id = uuid.uuid4().hex
         self.material_id = self.material_instance.material_id
+        if isinstance(self.material_instance, CombinationMaterial):
+            replacements = {}
+            for field in ("id", "canvas_id", "sound_channel_mapping_id", "vocal_separation_id"):
+                original_id = getattr(self.material_instance, field)
+                new_id = uuid.uuid4().hex
+                setattr(self.material_instance, field, new_id)
+                replacements[original_id] = new_id
+            self.material_instance.combination_id = uuid.uuid4().hex
+            self.extra_material_refs = [
+                replacements.get(ref, ref)
+                for ref in self.extra_material_refs
+            ]
         self.material_instance.matting = matting
         return self
 
@@ -908,6 +927,8 @@ class VideoSegment(VisualSegment):
         else:
             raise ValueError(f"无效的背景填充类型 {fill_type}")
 
+        if isinstance(self.material_instance, CombinationMaterial):
+            self.extra_material_refs.remove(self.material_instance.canvas_id)
         self.extra_material_refs.append(self.background_filling.global_id)
         return self
 

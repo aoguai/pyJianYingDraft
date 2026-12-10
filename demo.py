@@ -115,13 +115,82 @@ styles = [
 text_segment.set_style_ranges_by_chars(styles=styles)
 script.add_segment(text_segment, track=caption_ref)  # 加到caption轨道中
 
-# 智能抠像对比：每段4秒，使用紫色背景观察人物边缘。
+# 在原有演示结束后，依次演示复合片段、子草稿素材和智能抠像。
+# 每段4秒；字幕标明当前效果，抠像片段使用紫色背景方便观察人物边缘。
 feature_start = script.duration
 feature_material = draft.VideoMaterial(os.path.join(tutorial_asset_dir, "video.mp4"))
+compound_ref = script.insert_track(
+    draft.TrackSpec(draft.TrackType.video, "compound_demo"),
+    under_track=caption_ref,
+)
 
+# 1. 将同一轨道上的两个连续片段组合为一个复合片段，保留内部转场。
+compound_first = draft.VideoSegment(
+    feature_material,
+    trange(feature_start, "2s"),
+    source_timerange=trange_seconds(0, duration=2),
+)
+compound_first.add_transition(TransitionType.信号故障, duration="0.5s")
+compound_second = draft.VideoSegment(
+    feature_material,
+    trange(feature_start + tim("2s"), "2s"),
+    source_timerange=trange_seconds(2, duration=2),
+)
+script.add_segment(compound_first, track=compound_ref)
+script.add_segment(compound_second, track=compound_ref)
+compound_segment = script.compose_segments(
+    compound_ref.name, [0, 1], name="两个视频与内部转场"
+)
+
+# 2. 将含视频、音频和字幕的完整子草稿包装成复合素材。
+# 在剪映中进入此复合片段，应能看到并编辑内部的三个轨道。
+child_script = draft.ScriptFile(1920, 1080, 30, False)
+child_video_ref, child_audio_ref, child_text_ref = child_script.append_tracks(
+    [
+        draft.TrackSpec(draft.TrackType.video, "子草稿视频"),
+        draft.TrackSpec(draft.TrackType.audio, "子草稿音频"),
+        draft.TrackSpec(draft.TrackType.text, "子草稿字幕"),
+    ]
+)
+child_script.add_segment(
+    draft.VideoSegment(feature_material, trange_seconds(0, duration=4), volume=0),
+    track=child_video_ref,
+)
+child_script.add_segment(
+    draft.AudioSegment(
+        os.path.join(tutorial_asset_dir, "audio.mp3"),
+        trange_seconds(0, duration=4),
+        volume=0.6,
+    ),
+    track=child_audio_ref,
+)
+child_script.add_segment(
+    draft.TextSegment(
+        "这行字幕和音频都在复合素材内部",
+        trange_seconds(0, duration=4),
+        style=draft.TextStyle(size=7.0, color=(1.0, 1.0, 0.0)),
+        clip_settings=draft.ClipSettings(transform_y=-0.7),
+    ),
+    track=child_text_ref,
+)
+child_material = draft.CombinationMaterial(
+    child_script,
+    name="视频、音频和字幕子草稿",
+    duration=child_script.duration,
+    width=child_script.width,
+    height=child_script.height,
+)
+script.add_segment(
+    draft.VideoSegment(child_material, trange(feature_start + tim("4s"), "4s")),
+    track=compound_ref,
+)
+
+# 3. 使用相同素材依次展示原片、普通视频抠像和复合片段抠像。
+# add_smart_matting 必须在 add_segment 前调用；不复用旧缓存，等待剪映处理。
 for offset, material, enable_matting in [
-    (0, feature_material, False),
-    (4, feature_material, True),
+    (8, feature_material, False),
+    (12, feature_material, True),
+    (16, compound_segment.material_instance, True),
 ]:
     preview_segment = draft.VideoSegment(
         material,
@@ -136,8 +205,11 @@ for offset, material, enable_matting in [
     script.add_segment(preview_segment, track=main_video_ref)
 
 for offset, title in [
-    (0, "对照原片：未启用抠像"),
-    (4, "智能抠像：普通视频"),
+    (0, "复合片段：两个视频与内部转场"),
+    (4, "复合素材：内部包含视频、音频和字幕"),
+    (8, "对照原片：未启用抠像"),
+    (12, "智能抠像：普通视频"),
+    (16, "智能抠像：复合片段"),
 ]:
     script.add_segment(
         draft.TextSegment(

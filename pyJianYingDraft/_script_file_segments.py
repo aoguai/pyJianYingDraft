@@ -7,7 +7,7 @@ from typing import Literal, List, Optional, Type, Union
 from ._script_file_protocol import ScriptFileProtocol
 from .audio_segment import AudioSegment
 from .effect_segment import EffectSegment, FilterSegment
-from .local_materials import DEFAULT_VIDEO_CHECK_FLAG, AudioMaterial, VideoMaterial
+from .local_materials import DEFAULT_VIDEO_CHECK_FLAG, AudioMaterial, CombinationMaterial, VideoMaterial
 from .metadata import FilterType, VideoCharacterEffectType, VideoSceneEffectType
 from .segment import BaseSegment, ClipSettings
 from .text_segment import TextSegment, TextStyle
@@ -59,7 +59,7 @@ class _ScriptFileSegmentOps:
 
         return next(current_track for current_track in self.tracks.values() if current_track.accept_segment_type == segment_type)
 
-    def add_material(self: ScriptFileProtocol, material: Union[VideoMaterial, AudioMaterial]) -> "ScriptFile":
+    def add_material(self: ScriptFileProtocol, material: Union[VideoMaterial, AudioMaterial, CombinationMaterial]) -> "ScriptFile":
         """向草稿文件中添加一个素材"""
         if isinstance(material, VideoMaterial):
             existing_video = next(
@@ -75,6 +75,8 @@ class _ScriptFileSegmentOps:
             self.materials.videos.append(material)
         elif isinstance(material, AudioMaterial):
             self.materials.audios.append(material)
+        elif isinstance(material, CombinationMaterial):
+            self.materials.drafts.append(material)
         else:
             raise TypeError("错误的素材类型: '%s'" % type(material))
         return self
@@ -155,6 +157,53 @@ class _ScriptFileSegmentOps:
             self.add_material(segment.material_instance)
 
         return self
+
+    def compose_segments(
+        self: ScriptFileProtocol, track_name: str, segment_indices: Optional[List[int]] = None,
+        *, name: str = "复合片段1",
+    ) -> VideoSegment:
+        """组合新建视频轨道的连续片段，保留间隙及组合边界上的转场。"""
+        from .script_file import ScriptFile
+
+        target = self._get_track(VideoSegment, track_name)
+        if target.track_type != TrackType.video:
+            raise TypeError("只能组合视频轨道片段")
+        if segment_indices is not None and any(not isinstance(index, int) for index in segment_indices):
+            raise ValueError("请选择整数片段下标")
+        indices = list(range(len(target.segments))) if segment_indices is None else sorted(set(segment_indices))
+        if not indices:
+            raise ValueError("请选择整数片段下标")
+        if indices[0] < 0 or indices[-1] >= len(target.segments):
+            raise ValueError("片段下标超出范围")
+        if indices != list(range(indices[0], indices[-1] + 1)):
+            raise ValueError("只能组合连续片段下标")
+        selected = [target.segments[index] for index in indices]
+        start = min(segment.start for segment in selected)
+        end = max(segment.end for segment in selected)
+        nested = ScriptFile(self.width, self.height, self.fps, False)
+        nested_track = nested.append_track(TrackSpec(TrackType.video, target.name))
+        last_segment = max(selected, key=lambda segment: segment.end)
+        outgoing_transition = deepcopy(last_segment.transition)
+        for segment in sorted(selected, key=lambda segment: segment.start):
+            nested_segment = deepcopy(segment)
+            nested_segment.start -= start
+            if segment is last_segment and nested_segment.transition is not None:
+                nested_segment.extra_material_refs.remove(nested_segment.transition.global_id)
+                nested_segment.transition = None
+            nested.add_segment(nested_segment, nested_track)
+        material = CombinationMaterial(nested, name=name, duration=end - start,
+                                       width=self.width, height=self.height)
+        combined = VideoSegment(material, Timerange(start, end - start))
+        if outgoing_transition is not None:
+            combined.transition = outgoing_transition
+            combined.extra_material_refs.append(outgoing_transition.global_id)
+        remaining = target.segments[:indices[0]] + target.segments[indices[-1] + 1:]
+        if any(segment.overlaps(combined) for segment in remaining):
+            raise ValueError("组合范围内包含未选择的片段")
+        target.segments = remaining
+        self.add_segment(combined, track_name)
+        target.segments.sort(key=lambda segment: segment.start)
+        return combined
 
     def add_effect(
         self: ScriptFileProtocol,

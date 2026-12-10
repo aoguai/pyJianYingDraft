@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Union, overload
 
 from .audio_segment import AudioEffect, AudioFade
-from .local_materials import AudioMaterial, VideoMaterial
+from .local_materials import AudioMaterial, CombinationMaterial, VideoMaterial
 from .segment import Speed
 from .text_segment import TextBubble
 from .video_segment import (
@@ -25,6 +25,8 @@ class ScriptMaterial:
     """音频素材列表"""
     videos: List[VideoMaterial]
     """视频素材列表"""
+    drafts: List[CombinationMaterial]
+    """复合片段及其外层素材引用"""
     stickers: List[Dict[str, Any]]
     """贴纸素材列表"""
     texts: List[Dict[str, Any]]
@@ -61,6 +63,7 @@ class ScriptMaterial:
     def __init__(self):
         self.audios = []
         self.videos = []
+        self.drafts = []
         self.stickers = []
         self.texts = []
 
@@ -80,7 +83,7 @@ class ScriptMaterial:
         self.canvases = []
 
     @overload
-    def __contains__(self, item: Union[VideoMaterial, AudioMaterial]) -> bool: ...
+    def __contains__(self, item: Union[VideoMaterial, AudioMaterial, CombinationMaterial]) -> bool: ...
 
     @overload
     def __contains__(self, item: Union[AudioFade, AudioEffect]) -> bool: ...
@@ -89,6 +92,8 @@ class ScriptMaterial:
     def __contains__(self, item: Union[SegmentAnimations, VideoEffect, FigureEffect, Chroma, Transition, Filter, MixMode]) -> bool: ...
 
     def __contains__(self, item) -> bool:
+        if isinstance(item, CombinationMaterial):
+            return any(draft.id == item.id for draft in self.drafts)
         if isinstance(item, VideoMaterial):
             return item.material_id in [video.material_id for video in self.videos]
         if isinstance(item, AudioMaterial):
@@ -122,12 +127,13 @@ class ScriptMaterial:
             "audio_track_indexes": [],
             "audios": [audio.export_json() for audio in self.audios],
             "beats": [],
-            "canvases": [canvas.export_json() for canvas in self.canvases],
+            "canvases": [canvas.export_json() for canvas in self.canvases]
+            + [draft.export_canvas_json() for draft in self.drafts],
             "chromas": [chroma.export_json() for chroma in self.chromas],
             "common_mask": self.common_mask,
             "color_curves": [],
             "digital_humans": [],
-            "drafts": [],
+            "drafts": [draft.export_json() for draft in self.drafts],
             "effects": [_filter.export_json() for _filter in self.filters]
             + [mix_mode.export_json() for mix_mode in self.mix_modes]
             + [effect.export_json() for effect in self.beauty_effects],
@@ -150,7 +156,7 @@ class ScriptMaterial:
             "shapes": [],
             "smart_crops": [],
             "smart_relights": [],
-            "sound_channel_mappings": [],
+            "sound_channel_mappings": [draft.export_sound_channel_mapping_json() for draft in self.drafts],
             "speeds": [spd.export_json() for spd in self.speeds],
             "stickers": self.stickers,
             "tail_leaders": [],
@@ -160,7 +166,8 @@ class ScriptMaterial:
             "transitions": [transition.export_json() for transition in self.transitions],
             "video_effects": [effect.export_json() for effect in self.video_effects],
             "video_trackings": [],
-            "videos": [video.export_json() for video in self.videos],
+            "videos": [video.export_json() for video in self.videos]
+            + [draft.export_video_json() for draft in self.drafts],
             "vocal_beautifys": [],
-            "vocal_separations": [],
+            "vocal_separations": [draft.export_vocal_separation_json() for draft in self.drafts],
         }

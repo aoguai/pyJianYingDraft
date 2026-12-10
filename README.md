@@ -521,6 +521,30 @@ script.insert_track(
 script.add_segment(video_segment, "背景")
 ```
 
+#### 复合片段
+
+复合片段将多个片段或完整子草稿作为一个视频片段加入时间线。
+使用 `ScriptFile.compose_segments()` 组合新建视频轨道上的连续片段下标，保留内部间隙和外部转场：
+
+```python
+combined = script.compose_segments("视频轨道", [0, 1], name="开场组合")
+```
+
+也可以用 `CombinationMaterial` 包装完整子草稿，包括其中的字幕、音频和多个轨道：
+
+```python
+material = draft.CombinationMaterial(
+    child_script, name="子项目", duration=child_script.duration,
+    width=child_script.width, height=child_script.height,
+)
+segment = draft.VideoSegment(material)
+script.add_segment(segment, "视频轨道")
+```
+
+`compose_segments` 处理当前新建的视频轨道；模板导入轨道使用其原有编辑接口。
+复合素材复制嵌套草稿及引用，素材内联和路径映射递归处理嵌套媒体与字体。
+美颜和肤色应设置在复合片段内部的原始视频上。
+
 ### 视频整体调节
 每个视频片段都可以单独设置旋转、翻转、缩放、透明度和位移等属性，这些设置通过`VideoSegment`构造函数中的`clip_settings`参数传入
 > ℹ 关键帧的优先级高于整体调节，故前者会覆盖后者的相应设置
@@ -658,7 +682,7 @@ video_segment.add_chroma(
 
 ### 智能抠像草稿
 
-调用 `VideoSegment.add_smart_matting()` 为视频片段写入智能人像抠像设置，
+调用 `VideoSegment.add_smart_matting()` 为视频或复合片段写入智能人像抠像设置，
 应在片段加入轨道前完成：
 
 ```python

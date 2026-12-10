@@ -47,6 +47,10 @@ def map_material_file_paths(
                 continue
             map_file_field(material, "path", transform)
 
+    for material in materials.get("drafts", []) or []:
+        if isinstance(material, dict) and isinstance(material.get("draft"), dict):
+            map_draft_file_paths(material["draft"], transform, clear_cloud_paths=clear_cloud_paths)
+
     for text in materials.get("texts", []) or []:
         if not isinstance(text, dict):
             continue

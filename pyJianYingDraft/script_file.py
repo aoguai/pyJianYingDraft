@@ -12,7 +12,7 @@ from ._script_file_template import _ScriptFileTemplateOps
 from ._script_file_tracks import _ScriptFileTrackOps
 from .draft_codec import DraftContentCodec, load_json_object_with_codec, write_json_text_with_codec
 from .draft_content_loader import FallbackLoader, load_draft_content
-from .draft_file_paths import map_material_file_paths
+from .draft_file_paths import map_draft_file_paths, map_material_file_paths
 from .script_material import ScriptMaterial
 from .template_mode import ImportedTrack, import_track
 from .track import BaseTrack, Track
@@ -207,6 +207,8 @@ class ScriptFile(_ScriptFileTrackOps, _ScriptFileSegmentOps, _ScriptFileTemplate
         for material in [*self.materials.videos, *self.materials.audios]:
             if material.path and not material.path.startswith("<cloud://"):
                 material.path = map_path(material.path)
+        for material in self.materials.drafts:
+            map_draft_file_paths(material.draft, map_path)
         map_material_file_paths(
             {"texts": self.materials.texts, "masks": self.materials.masks,
              "common_mask": self.materials.common_mask, "stickers": self.materials.stickers}, map_path,

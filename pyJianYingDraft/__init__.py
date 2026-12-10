@@ -7,7 +7,7 @@ from .draft_crypto import DraftCryptoConfig
 from .draft_folder import DraftFolder
 from .effect_segment import EffectSegment, FilterSegment
 from .keyframe import KeyframeProperty
-from .local_materials import AudioMaterial, CropSettings, VideoMaterial, VideoMaterialMatting
+from .local_materials import AudioMaterial, CombinationMaterial, CropSettings, VideoMaterial, VideoMaterialMatting
 from .metadata import AudioSceneEffectType
 from .metadata import BeautyType, SkinToneType
 from .metadata import CloudMusicType
@@ -54,6 +54,7 @@ __all__ = [
     "CropSettings",
     "VideoMaterial",
     "VideoMaterialMatting",
+    "CombinationMaterial",
     "AudioMaterial",
     "CloudMusicMaterial",
     "KeyframeProperty",
