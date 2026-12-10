@@ -39,7 +39,7 @@ class DraftContentCodec(Protocol):
 
 
 class JianyingDraftCryptoCodec:
-    """Private adapter around the existing isolated Jianying DLL bridge."""
+    """Reversible adapter for local Windows Jianying runtimes."""
 
     def __init__(self, config: Optional[DraftCryptoConfig] = None) -> None:
         self.config = config if config is not None else DraftCryptoConfig()
@@ -54,8 +54,7 @@ class JianyingDraftCryptoCodec:
             )
         except DraftCryptoError as exc:
             raise DraftJsonDecodeError(
-                "draft JSON is not valid plaintext JSON and Jianying crypto decoding failed. "
-                "Configure JY_INSTALL_DIR before using JianyingDraftCryptoCodec."
+                f"Jianying crypto decoding failed: {exc}"
             ) from exc
 
         try:
@@ -76,7 +75,7 @@ class JianyingDraftCryptoCodec:
                 validate_roundtrip=self.config.validate_roundtrip,
             )
         except DraftCryptoError as exc:
-            raise DraftJsonError("Jianying crypto encoding failed") from exc
+            raise DraftJsonError(f"Jianying crypto encoding failed: {exc}") from exc
 
 
 def load_json_object_with_codec(
@@ -137,7 +136,7 @@ def write_json_text_with_codec(
     try:
         encoded = content_codec.encode(serialized_json)
     except Exception as exc:
-        raise DraftJsonError(f"DraftContentCodec failed to encode draft JSON: {output_path}") from exc
+        raise DraftJsonError(f"DraftContentCodec failed to encode draft JSON: {output_path}: {exc}") from exc
     if not isinstance(encoded, bytes):
         raise TypeError("DraftContentCodec.encode() must return bytes")
 
@@ -147,7 +146,7 @@ def write_json_text_with_codec(
     try:
         decoded_data = content_codec.decode(encoded)
     except Exception as exc:
-        raise DraftJsonError(f"DraftContentCodec round-trip verification failed: {output_path}") from exc
+        raise DraftJsonError(f"DraftContentCodec round-trip verification failed: {output_path}: {exc}") from exc
     if decoded_data != expected_data:
         raise DraftJsonError(f"DraftContentCodec round-trip JSON differs from the requested draft: {output_path}")
 

@@ -26,6 +26,10 @@ K_DECRYPT_SYMBOL = (
     "?decrypt@EncryptUtils@lvve@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@"
     "V?$allocator@D@2@@std@@AEBV34@0AEA_N@Z"
 )
+K_DECRYPT_PLAIN_SYMBOL = (
+    "?decrypt@EncryptUtils@lvve@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@"
+    "V?$allocator@D@2@@std@@AEBV34@0@Z"
+)
 K_ENCRYPT_SYMBOL = (
     "?encrypt@EncryptUtils@lvve@@QEAA?AV?$basic_string@DU?$char_traits@D@std@@"
     "V?$allocator@D@2@@std@@AEBV34@@Z"
@@ -269,16 +273,20 @@ class JianyingDraftCrypto:
         param_arg = MsvcStringArg(b"{}")
         out = MsvcString()
         ok = ctypes.c_bool(False)
-        self._decrypt(
+        args = (
             None,
             ctypes.byref(out),
             ctypes.byref(in_arg.value),
             ctypes.byref(param_arg.value),
-            ctypes.byref(ok),
         )
+        if self._decrypt_has_flag:
+            self._decrypt(*args, ctypes.byref(ok))
+        else:
+            self._decrypt(*args)
         result = _take_msvc_string(out)
-        if not ok.value or not result:
-            raise DraftCryptoError(f"decrypt failed: ok_flag={ok.value}, output_len={len(result)}")
+        if (self._decrypt_has_flag and not ok.value) or not result:
+            flag = str(ok.value) if self._decrypt_has_flag else "n/a"
+            raise DraftCryptoError(f"decrypt failed: ok_flag={flag}, output_len={len(result)}")
         return result
 
     def encrypt_bytes(self, data: bytes, *, validate_roundtrip: bool = True) -> bytes:
@@ -347,15 +355,25 @@ class JianyingDraftCrypto:
             os.environ["PATH"] = old_path
 
     def _bind_decrypt(self):
-        prototype = _WINFUNCTYPE(
-            ctypes.POINTER(MsvcString),
+        try:
+            self._dll[K_DECRYPT_SYMBOL]
+        except AttributeError:
+            self._decrypt_has_flag = False
+            symbol = K_DECRYPT_PLAIN_SYMBOL
+        else:
+            self._decrypt_has_flag = True
+            symbol = K_DECRYPT_SYMBOL
+
+        argtypes = [
             ctypes.c_void_p,
             ctypes.POINTER(MsvcString),
             ctypes.POINTER(MsvcString),
             ctypes.POINTER(MsvcString),
-            ctypes.POINTER(ctypes.c_bool),
-        )
-        return self._bind_symbol(K_DECRYPT_SYMBOL, prototype, "decrypt")
+        ]
+        if self._decrypt_has_flag:
+            argtypes.append(ctypes.POINTER(ctypes.c_bool))
+        prototype = _WINFUNCTYPE(ctypes.POINTER(MsvcString), *argtypes)
+        return self._bind_symbol(symbol, prototype, "decrypt")
 
     def _bind_encrypt(self):
         prototype = _WINFUNCTYPE(
@@ -374,7 +392,7 @@ class JianyingDraftCrypto:
         try:
             raw = self._dll[symbol]
         except AttributeError as exc:
-            raise DraftCryptoError(f"{label} export missing") from exc
+            raise DraftCryptoError(f"{label} export missing in {self.install_dir}: {symbol}") from exc
         address = ctypes.cast(raw, ctypes.c_void_p).value
         if not address:
             raise DraftCryptoError(f"{label} export address is null")
@@ -417,6 +435,7 @@ def decrypt_draft_file(
     timeout: Optional[float] = 120,
     isolated: bool = True,
 ) -> Path:
+    _ensure_supported_runtime()
     input_path = Path(input_path)
     output_path = Path(output_path) if output_path is not None else _default_output_path(input_path, encrypt=False)
 
@@ -441,6 +460,7 @@ def encrypt_draft_file(
     isolated: bool = True,
     validate_roundtrip: bool = True,
 ) -> Path:
+    _ensure_supported_runtime()
     input_path = Path(input_path)
     output_path = Path(output_path) if output_path is not None else _default_output_path(input_path, encrypt=True)
 
@@ -462,6 +482,9 @@ def decrypt_draft_bytes(
     timeout: Optional[float] = 120,
     isolated: bool = True,
 ) -> bytes:
+    _ensure_supported_runtime()
+    if not isinstance(data, bytes):
+        raise TypeError("decrypt_draft_bytes data must be bytes")
     if not isolated:
         return JianyingDraftCrypto(jy_install_dir).decrypt_bytes(data)
 
@@ -481,6 +504,9 @@ def encrypt_draft_bytes(
     isolated: bool = True,
     validate_roundtrip: bool = True,
 ) -> bytes:
+    _ensure_supported_runtime()
+    if not isinstance(data, bytes):
+        raise TypeError("encrypt_draft_bytes data must be bytes")
     if not isolated:
         return JianyingDraftCrypto(jy_install_dir).encrypt_bytes(data, validate_roundtrip=validate_roundtrip)
 
