@@ -11,7 +11,7 @@ from typing import Dict, List, Tuple, Any
 
 from .time_util import tim, Timerange
 from .segment import VisualSegment, ClipSettings, AudioFade
-from .local_materials import VideoMaterial
+from .local_materials import VideoMaterial, VideoMaterialMatting
 from .animation import SegmentAnimations, VideoAnimation
 
 from .metadata import EffectMeta, EffectParamInstance
@@ -779,6 +779,18 @@ class VideoSegment(VisualSegment):
             self.mix_mode = MixMode(mode.value)
             self.extra_material_refs.append(self.mix_mode.global_id)
 
+        return self
+
+    def add_smart_matting(self, *, path: str = "", reuse_cache: bool = False) -> "VideoSegment":
+        """在入轨前启用智能人像抠像；缓存路径必须显式允许复用。
+
+        此设置写入草稿，由支持该功能的剪映客户端处理。
+        """
+        matting = VideoMaterialMatting(path=path, reuse_cache=reuse_cache)
+        self.material_instance = deepcopy(self.material_instance)
+        self.material_instance.material_id = uuid.uuid4().hex
+        self.material_id = self.material_instance.material_id
+        self.material_instance.matting = matting
         return self
 
     def add_mask(self, mask_type: MaskType, *, center_x: float = 0.0, center_y: float = 0.0, size: float = 0.5,

@@ -1,6 +1,7 @@
 import os
 import uuid
 import pymediainfo
+from copy import deepcopy
 
 from typing import Optional, Literal
 from typing import List
@@ -82,6 +83,63 @@ class CropSettings:
             "lower_right_y": self.lower_right_y
         }
 
+class VideoMaterialMatting:
+    """视频素材的智能抠像设置"""
+
+    flag: int
+    """抠像标记, 3 表示智能人像抠像"""
+    path: str
+    """剪映生成的抠像缓存路径, 新建素材时通常为空"""
+    has_use_quick_brush: bool
+    has_use_quick_eraser: bool
+    interactive_time: List[Any]
+    strokes: List[Any]
+
+    def __init__(self, flag: int = 3, path: str = "",
+                 has_use_quick_brush: bool = False, has_use_quick_eraser: bool = False,
+                 interactive_time: Optional[List[Any]] = None, strokes: Optional[List[Any]] = None,
+                 *, reuse_cache: bool = False):
+        interactive_time = interactive_time if interactive_time is not None else []
+        strokes = strokes if strokes is not None else []
+        if not reuse_cache and (
+            path or has_use_quick_brush or has_use_quick_eraser or interactive_time or strokes
+        ):
+            raise ValueError("matting cache fields require reuse_cache=True")
+
+        self.flag = flag
+        self.path = path
+        self.has_use_quick_brush = has_use_quick_brush
+        self.has_use_quick_eraser = has_use_quick_eraser
+        self.interactive_time = deepcopy(interactive_time)
+        self.strokes = deepcopy(strokes)
+
+    def clone(self, *, reuse_cache: bool = False) -> "VideoMaterialMatting":
+        """复制抠像设置，默认只保留抠像标记并丢弃剪映缓存状态。"""
+        if not reuse_cache:
+            return VideoMaterialMatting(flag=self.flag)
+
+        return VideoMaterialMatting(
+            flag=self.flag,
+            path=self.path,
+            has_use_quick_brush=self.has_use_quick_brush,
+            has_use_quick_eraser=self.has_use_quick_eraser,
+            interactive_time=deepcopy(self.interactive_time),
+            strokes=deepcopy(self.strokes),
+            reuse_cache=True,
+        )
+
+    def export_json(self) -> Dict[str, Any]:
+        matting_json = {
+            "flag": self.flag,
+            "has_use_quick_brush": self.has_use_quick_brush,
+            "has_use_quick_eraser": self.has_use_quick_eraser,
+            "interactiveTime": self.interactive_time,
+            "strokes": self.strokes
+        }
+        if self.path:
+            matting_json["path"] = self.path
+        return matting_json
+
 class VideoMaterial:
     """本地视频素材（视频或图片）, 一份素材可以在多个片段中使用"""
 
@@ -140,6 +198,7 @@ class VideoMaterial:
         self.path = path
         self.crop_settings = crop_settings
         self.local_material_id = ""
+        self.matting: Optional[VideoMaterialMatting] = None
         self.check_flag = DEFAULT_VIDEO_CHECK_FLAG
         self.beauty_face_auto_preset_infos = []
         self.beauty_face_preset_infos = []
@@ -246,6 +305,8 @@ class VideoMaterial:
             "type": self.material_type,
             "width": self.width
         }
+        if getattr(self, "matting", None) is not None:
+            video_material_json["matting"] = self.matting.export_json()
         return video_material_json
 
 class AudioMaterial:

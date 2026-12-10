@@ -656,6 +656,22 @@ video_segment.add_chroma(
 - `color`参数表示抠图关键色，格式为`#RRGGBBAA`
 - `intensity`、`shadow`、`edge_smooth`和`spill`参数的取值范围均为`0~100`，与剪映中的含义一致
 
+### 智能抠像草稿
+
+调用 `VideoSegment.add_smart_matting()` 为视频片段写入智能人像抠像设置，
+应在片段加入轨道前完成：
+
+```python
+segment = draft.VideoSegment(video_material)
+segment.add_smart_matting()
+script.add_segment(segment, "视频轨道")
+```
+
+智能抠像默认不携带旧缓存。复用缓存需明确指定
+`add_smart_matting(path=..., reuse_cache=True)`；
+`VideoMaterialMatting.clone()` 默认清除缓存，显式 `reuse_cache=True` 才保留。
+抠像片段使用独立素材引用，避免影响同源视频的其他片段。
+
 ### 视频混合模式
 混合模式用于控制视频片段与下层内容的混合方式，实现正片叠底、滤色、叠加等效果。
 

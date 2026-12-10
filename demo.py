@@ -20,7 +20,7 @@ assert os.path.exists(
 
 # 创建剪映草稿
 script = draft_folder.create_draft(
-    "demo", 1920, 1080, allow_replace=True
+    "demo", 1920, 1080, maintrack_adsorb=False, allow_replace=True
 )  # 1920x1080分辨率
 
 # 按从背景到前景的顺序创建轨道；append_tracks 遵循“后来居上”
@@ -114,6 +114,40 @@ styles = [
 ]
 text_segment.set_style_ranges_by_chars(styles=styles)
 script.add_segment(text_segment, track=caption_ref)  # 加到caption轨道中
+
+# 智能抠像对比：每段4秒，使用紫色背景观察人物边缘。
+feature_start = script.duration
+feature_material = draft.VideoMaterial(os.path.join(tutorial_asset_dir, "video.mp4"))
+
+for offset, material, enable_matting in [
+    (0, feature_material, False),
+    (4, feature_material, True),
+]:
+    preview_segment = draft.VideoSegment(
+        material,
+        trange(feature_start + tim(f"{offset}s"), "4s"),
+        volume=0,
+        clip_settings=draft.ClipSettings(scale_x=0.85, scale_y=0.85),
+    )
+    if enable_matting:
+        preview_segment.add_smart_matting()
+    # 背景填充需要放在底层视频轨道，因此这里使用已有的 main_video。
+    preview_segment.add_background_filling("color", color="#7030A0FF")
+    script.add_segment(preview_segment, track=main_video_ref)
+
+for offset, title in [
+    (0, "对照原片：未启用抠像"),
+    (4, "智能抠像：普通视频"),
+]:
+    script.add_segment(
+        draft.TextSegment(
+            title,
+            trange(feature_start + tim(f"{offset}s"), "4s"),
+            style=draft.TextStyle(size=6.0, bold=True, color=(1.0, 1.0, 0.0)),
+            clip_settings=draft.ClipSettings(transform_y=0.8),
+        ),
+        track=caption_ref,
+    )
 
 # 保存草稿
 script.save()
