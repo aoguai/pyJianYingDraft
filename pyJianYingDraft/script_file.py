@@ -209,7 +209,7 @@ class ScriptFile(_ScriptFileTrackOps, _ScriptFileSegmentOps, _ScriptFileTemplate
                 material.path = map_path(material.path)
         map_material_file_paths(
             {"texts": self.materials.texts, "masks": self.materials.masks,
-             "stickers": self.materials.stickers}, map_path,
+             "common_mask": self.materials.common_mask, "stickers": self.materials.stickers}, map_path,
         )
         map_material_file_paths(self.imported_materials, map_path)
 

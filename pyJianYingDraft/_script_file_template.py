@@ -143,7 +143,7 @@ class _ScriptFileTemplateOps:
             source_material_buckets.setdefault(material_type, []).extend(material_list)
 
         while material_ids:
-            unresolved_ids = set(material_ids)
+            resolved_ids = set()
             for material_type, material_list in source_material_buckets.items():
                 for material in material_list:
                     material_id = material.get("id")
@@ -152,7 +152,7 @@ class _ScriptFileTemplateOps:
                     if material_type not in self.imported_materials:
                         self.imported_materials[material_type] = []
                     self.imported_materials[material_type].append(deepcopy(material))
-                    material_ids.remove(material_id)
+                    resolved_ids.add(material_id)
                     if material_type != "text_templates":
                         continue
                     for resource in material.get("text_info_resources", []):
@@ -165,7 +165,9 @@ class _ScriptFileTemplateOps:
                         if isinstance(extra_refs, list):
                             material_ids.update(extra_refs)
 
-            if unresolved_ids == material_ids:
+            # 同一素材 ID 可同时存在于 masks 和 common_mask，遍历完所有类别后再移除。
+            material_ids.difference_update(resolved_ids)
+            if not resolved_ids:
                 break
 
         assert len(material_ids) == 0, "未找到以下素材: %s" % material_ids

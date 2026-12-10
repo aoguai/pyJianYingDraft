@@ -129,6 +129,10 @@ class Mask:
             # 不导出path字段
         }
 
+    def export_common_json(self) -> Dict[str, Any]:
+        """导出到`materials.common_mask`, 复用本仓完整字段以保留文字配置和扩展量。"""
+        return self.export_json()
+
 
 class Chroma:
     """色度抠图对象"""

@@ -68,9 +68,10 @@ def map_material_file_paths(
                         map_font_paths(style["font"], transform, clear_cloud_paths=clear_cloud_paths)
                 text["content"] = json.dumps(embedded, ensure_ascii=False)
 
-    for mask in materials.get("masks", []) or []:
-        if isinstance(mask, dict) and isinstance(mask.get("text_config"), dict):
-            map_font_paths(mask["text_config"], transform, clear_cloud_paths=clear_cloud_paths)
+    for kind in ("masks", "common_mask"):
+        for mask in materials.get(kind, []) or []:
+            if isinstance(mask, dict) and isinstance(mask.get("text_config"), dict):
+                map_font_paths(mask["text_config"], transform, clear_cloud_paths=clear_cloud_paths)
 
 
 def map_draft_file_paths(
