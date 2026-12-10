@@ -50,10 +50,10 @@ class DraftFolder:
         Args:
             folder_path (`str`): 包含若干草稿的文件夹, 一般取剪映保存草稿的位置即可
             fallback_loader (`Callable`, optional): 当草稿主文件无法按明文 JSON 读取时使用的后备读取器.
-                剪映 6.0 及以上版本保存的草稿是密文, 读取它们需要提供本参数.
+                本参数仅提供只读后备能力; 需要可逆密文读写时改用 content_codec.
                 其输入为文件原始字节串, 返回值仅支持 JSON 字符串或字典.
-            content_codec (`DraftContentCodec`, optional): 主仓提供的密文 codec,
-                与`fallback_loader`互斥, 优先使用.
+            content_codec (`DraftContentCodec`, optional): 主仓提供的可逆密文 codec,
+                与 `fallback_loader` 互斥, 同时配置会抛出 ValueError.
             user_data_path (`str`, optional): 剪映用户数据目录, 用于草稿注册.
 
         Raises:

@@ -7,7 +7,7 @@
 
 # 功能清单
 
-> 🧪 目前处在的`0.3.0`版本经历了大规模更新，若有相关功能问题欢迎提出issue
+> 本仓为自维护版本。草稿读写、可选密文codec与目录登记以本仓提交为准，包版本和上游发行包分别识别。
 
 ### 视频与图片
 | 功能名称 | 5.9 支持状态 | 新版剪映支持状态 |
@@ -99,10 +99,13 @@
 
 
 # 安装
-pyJianYingDraft现已支持pip安装（不含demo），推荐使用开发时测试的Python版本3.8或3.11
+本仓要求Python 3.8及以上。使用自维护实现时，在本仓根目录安装当前源码：
+
+```powershell
+python -m pip install -e .
 ```
-pip install pyJianYingDraft
-```
+
+项目依赖和实际导入位置由使用方环境管理；直接安装同名PyPI包不能取得本仓修改。
 
 > ℹ 关于剪映5.9版本的自动升级问题，可参见[相关issue](https://github.com/GuanYixuan/pyJianYingDraft/issues/115)
 
@@ -110,7 +113,7 @@ pip install pyJianYingDraft
 - **Windows**：支持包括草稿生成、模板模式和自动导出在内的所有功能（具体可能受到剪映版本限制）
 - **Linux/MacOS**：支持草稿生成和模板模式，但**不支持自动导出**，且注意**生成的草稿仍然需要在Windows版剪映下导出**。
 
-> ℹ 加密草稿能力需要 Windows 64 位 Python 与本机剪映环境；当前参考实现已在剪映 `10.3.0` 到 `10.6.5` 范围内验证，其他版本不保证兼容。
+> 加密草稿读写需要Windows 64位Python和匹配的本机剪映DLL。`DraftFolder(..., content_codec=...)`接收可逆codec，与只读 `fallback_loader`互斥；桌面自动导出仍由 `JianyingController`提供，其支持范围与草稿codec分别判断。
 
 ## 许可证
 

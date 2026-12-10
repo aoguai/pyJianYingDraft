@@ -7,7 +7,7 @@
 
 # 功能清单
 
-> 🧪 目前处在的`0.3.0`版本经历了大规模更新，若有相关功能问题欢迎提出issue
+> 本仓为自维护版本。草稿读写、可选密文codec与目录登记以本仓提交为准，包版本和上游发行包分别识别。
 
 ### 视频与图片
 | 功能名称 | 5.9 支持状态 | 新版剪映支持状态 |
@@ -73,13 +73,13 @@
 
 
 ### 模板模式
-> ⚠️ 新版剪映的草稿主文件是 `draft_info.json`（6.0 起改名），且内容通常为密文；因此“加载模板”相关能力在新版剪映上通常需要通过 `DraftFolder(..., fallback_loader=...)` 接入额外读取器，详情请参见[此处](https://github.com/GuanYixuan/pyJianYingDraft/releases)
+> ⚠️ 新版剪映的草稿主文件是 `draft_info.json`（6.0 起改名），且内容通常为密文；非明文模板可通过 `fallback_loader` 接入只读读取器，或通过本仓 `content_codec` 完成可逆读写；两者互斥。上游只读入口见[发布说明](https://github.com/GuanYixuan/pyJianYingDraft/releases)，本仓扩展见下文
 
 > ℹ 本 fork 额外提供可逆的 `content_codec` 私有扩展，用于拥有合法访问权的本机草稿格式；它不是上游公开实现，也不应进入面向上游的 PR。使用内置加密 codec 时，项目会通过本机剪映的 `videoeditor.dll` 完成加解密，不分发该 DLL。
 
 | 功能名称 | 5.9 支持状态 | 新版剪映支持状态 |
 |---|---|---|
-| [加载](#加载模板)草稿主文件作为模板 | ✅ | 11.4.0 🟡<br>需 `fallback_loader` |
+| [加载](#加载模板)草稿主文件作为模板 | ✅ | 11.4.0 🟡<br>需 `fallback_loader` 或本仓 `content_codec`，两者互斥 |
 | [替换音视频片段的素材](#根据名称替换素材) | ✅ | 10.8 🟡<br>依赖模板可读 |
 | [修改文本片段的文本内容](#替换文本片段的内容) | ✅ | 10.8 🟡<br>依赖模板可读 |
 | [将模板草稿中的音视频/文本轨道整体导入到另一草稿中](#导入模板草稿中的轨道) | ✅ | 10.8 🟡<br>依赖模板可读 |
@@ -99,10 +99,13 @@
 
 
 # 安装
-pyJianYingDraft现已支持pip安装（不含demo），推荐使用开发时测试的Python版本3.8或3.11
+本仓要求Python 3.8及以上。使用自维护实现时，在本仓根目录安装当前源码：
+
+```powershell
+python -m pip install -e .
 ```
-pip install pyJianYingDraft
-```
+
+项目依赖和实际导入位置由使用方环境管理；直接安装同名PyPI包不能取得本仓修改。
 
 > ℹ 关于剪映5.9版本的自动升级问题，可参见[相关issue](https://github.com/GuanYixuan/pyJianYingDraft/issues/115)
 
@@ -110,7 +113,7 @@ pip install pyJianYingDraft
 - **Windows**：支持包括草稿生成、模板模式和自动导出在内的所有功能（具体可能受到剪映版本限制）
 - **Linux/MacOS**：支持草稿生成和模板模式，但**不支持自动导出**，且注意**生成的草稿仍然需要在Windows版剪映下导出**。
 
-> ℹ 加密草稿能力需要 Windows 64 位 Python 与本机剪映环境；当前参考实现已在剪映 `10.3.0` 到 `10.6.5` 范围内验证，其他版本不保证兼容。
+> 加密草稿读写需要Windows 64位Python和匹配的本机剪映DLL。`DraftFolder(..., content_codec=...)`接收可逆codec，与只读 `fallback_loader`互斥；桌面自动导出仍由 `JianyingController`提供，其支持范围与草稿codec分别判断。
 
 ## 许可证
 

@@ -379,6 +379,10 @@ class TextSegment(VisualSegment):
                           border=deepcopy(template.border), background=deepcopy(template.background),
                           shadow=deepcopy(template.shadow))
         new_segment.font = deepcopy(template.font)
+        if getattr(template, "material_group_id", ""):
+            new_segment.material_group_id = template.material_group_id
+            new_segment.material_add_type = getattr(template, "material_add_type", 2)
+            new_segment.material_sub_type = getattr(template, "material_sub_type", 0)
         if template.style_ranges is not None:
             new_segment.style_ranges = deepcopy(template.style_ranges)
 
@@ -588,7 +592,7 @@ class TextSegment(VisualSegment):
 
             "check_flag": check_flag,
 
-            "type": "subtitle" if self.style.auto_wrapping else "text",
+            "type": "subtitle" if getattr(self, "material_group_id", "") else "text",
 
             # 混合 (+4)
             "global_alpha": self.style.alpha,

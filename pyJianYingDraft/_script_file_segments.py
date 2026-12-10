@@ -137,6 +137,11 @@ class _ScriptFileSegmentOps:
                     self.materials.audio_effects.append(effect)
             self.materials.speeds.append(segment.speed)
         elif isinstance(segment, TextSegment):
+            if getattr(segment, "material_group_id", ""):
+                if segment.animations_instance is None:
+                    segment.animations_instance = SegmentAnimations()
+                if segment.animations_instance.animation_id not in segment.extra_material_refs:
+                    segment.extra_material_refs.insert(0, segment.animations_instance.animation_id)
             if segment.animations_instance is not None and segment.animations_instance not in self.materials:
                 self.materials.animations.append(segment.animations_instance)
             if segment.bubble is not None:
@@ -263,15 +268,12 @@ class _ScriptFileSegmentOps:
                 if clip_settings is not None:
                     seg.clip_settings = deepcopy(clip_settings)
             else:
-                seg = TextSegment(text, t_range, style=text_style, clip_settings=clip_settings)
-            seg.style.auto_wrapping = True
+                seg = TextSegment(
+                    text, t_range, style=deepcopy(text_style), clip_settings=deepcopy(clip_settings)
+                )
             seg.material_group_id = subtitle_group_id
             seg.material_add_type = 2
             seg.material_sub_type = 0
-            if seg.animations_instance is None:
-                seg.animations_instance = SegmentAnimations()
-            if seg.animations_instance.animation_id not in seg.extra_material_refs:
-                seg.extra_material_refs.insert(0, seg.animations_instance.animation_id)
             self.add_segment(seg, track=track_name)
 
         index = 0
